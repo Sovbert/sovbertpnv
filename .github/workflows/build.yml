@@ -27,7 +27,40 @@ jobs:
           mkdir -p data
           if [ -f ru.txt ]; then cp ru.txt data/ru; else cp ru data/ru; fi
           if [ -f direct.txt ]; then cp direct.txt data/direct; else cp direct data/direct; fi
-          $(go env GOPATH)/bin/geoip --inputDir ./data --outputName geoip.dat
+
+          cat << 'EOF' > config.json
+          {
+            "input": [
+              {
+                "type": "cidr",
+                "action": "add",
+                "args": {
+                  "name": "ru",
+                  "uri": "data/ru"
+                }
+              },
+              {
+                "type": "cidr",
+                "action": "add",
+                "args": {
+                  "name": "direct",
+                  "uri": "data/direct"
+                }
+              }
+            ],
+            "output": [
+              {
+                "type": "geoip",
+                "action": "output",
+                "args": {
+                  "outputName": "geoip.dat"
+                }
+              }
+            ]
+          }
+          EOF
+
+          $(go env GOPATH)/bin/geoip -c config.json
 
       - name: Commit and push geoip.dat
         run: |
