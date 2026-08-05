@@ -1,0 +1,38 @@
+name: Build geoip.dat
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+
+      - name: Install geoip-builder
+        run: |
+          go install github.com/v2fly/geoip/cmd/geoip-builder@latest
+
+      - name: Build geoip.dat
+        run: |
+          mkdir -p data
+          cp direct.txt data/direct
+          cp ru-bridge.txt data/ru-bridge
+          $(go env GOPATH)/bin/geoip-builder --inputDir ./data --outputName geoip.dat
+
+      - name: Commit and push geoip.dat
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add geoip.dat
+          git commit -m "Auto-update geoip.dat" || exit 0
+          git push
