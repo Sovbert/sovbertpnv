@@ -25,8 +25,8 @@ jobs:
       - name: Build geoip.dat
         run: |
           mkdir -p data
-          cp direct.txt data/direct
-          cp ru-bridge.txt data/ru-bridge
+          if [ -f ru.txt ]; then cp ru.txt data/ru; else cp ru data/ru; fi
+          if [ -f direct.txt ]; then cp direct.txt data/direct; else cp direct data/direct; fi
           $(go env GOPATH)/bin/geoip --inputDir ./data --outputName geoip.dat
 
       - name: Commit and push geoip.dat
