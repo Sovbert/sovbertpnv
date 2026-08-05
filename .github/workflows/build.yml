@@ -13,54 +13,57 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          go-version: 'stable'
-
-      - name: Install geoip builder
-        run: |
-          go install github.com/v2fly/geoip@latest
+          python-version: '3.x'
 
       - name: Build geoip.dat
         run: |
-          mkdir -p data
-          if [ -f ru.txt ]; then cp ru.txt data/ru; else cp ru data/ru; fi
-          if [ -f direct.txt ]; then cp direct.txt data/direct; else cp direct data/direct; fi
+          python3 -c '
+          import os, ipaddress
 
-          cat << 'EOF' > config.json
-          {
-            "input": [
-              {
-                "type": "cidr",
-                "action": "add",
-                "args": {
-                  "name": "ru",
-                  "uri": "data/ru"
-                }
-              },
-              {
-                "type": "cidr",
-                "action": "add",
-                "args": {
-                  "name": "direct",
-                  "uri": "data/direct"
-                }
-              }
-            ],
-            "output": [
-              {
-                "type": "geoip",
-                "action": "output",
-                "args": {
-                  "outputName": "geoip.dat"
-                }
-              }
-            ]
-          }
-          EOF
+          def encode_varint(val):
+              res = bytearray()
+              while val >= 0x80:
+                  res.append((val & 0x7f) | 0x80)
+                  val >>= 7
+              res.append(val & 0x7f)
+              return bytes(res)
 
-          $(go env GOPATH)/bin/geoip -c config.json
+          def encode_field(field_num, wire_type, data):
+              tag = encode_varint((field_num << 3) | wire_type)
+              return tag + data
+
+          def encode_bytes(field_num, data):
+              return encode_field(field_num, 2, encode_varint(len(data)) + data)
+
+          def encode_uint32(field_num, val):
+              return encode_field(field_num, 0, encode_varint(val))
+
+          def build_geoip(tag_name, txt_file):
+              cidrs = bytearray()
+              if os.path.exists(txt_file):
+                  with open(txt_file, "r", encoding="utf-8") as f:
+                      for line in f:
+                          line = line.strip()
+                          if not line or line.startswith("#"):
+                              continue
+                          try:
+                              net = ipaddress.ip_network(line, strict=False)
+                              ip_bytes = net.network_address.packed
+                              prefix = net.prefixlen
+                              cidr_data = encode_bytes(1, ip_bytes) + encode_uint32(2, prefix)
+                              cidrs.extend(encode_bytes(2, cidr_data))
+                          except Exception:
+                              pass
+              cc_data = encode_bytes(1, tag_name.upper().encode("utf-8"))
+              return encode_bytes(1, cc_data + cidrs)
+
+          geoip_ru = build_geoip("RU", "ru.txt")
+          with open("geoip.dat", "wb") as f:
+              f.write(geoip_ru)
+          '
 
       - name: Commit and push geoip.dat
         run: |
