@@ -18,16 +18,16 @@ jobs:
         with:
           go-version: 'stable'
 
-      - name: Install geoip-builder
+      - name: Install geoip builder
         run: |
-          go install github.com/v2fly/geoip/cmd/geoip-builder@latest
+          go install github.com/v2fly/geoip@latest
 
       - name: Build geoip.dat
         run: |
           mkdir -p data
           cp direct.txt data/direct
           cp ru-bridge.txt data/ru-bridge
-          $(go env GOPATH)/bin/geoip-builder --inputDir ./data --outputName geoip.dat
+          $(go env GOPATH)/bin/geoip --inputDir ./data --outputName geoip.dat
 
       - name: Commit and push geoip.dat
         run: |
